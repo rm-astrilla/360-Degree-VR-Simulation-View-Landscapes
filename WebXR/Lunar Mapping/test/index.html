@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebXR 6DoF: Cekungan Bandung di Kawah Tycho</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.5.0/dist/aframe-extras.min.js"></script>
+  <style>
+    body { margin: 0; overflow: hidden; font-family: sans-serif; }
+    #hud {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      z-index: 999; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+      background: rgba(15, 20, 28, 0.78); padding: 10px 14px; border-radius: 12px;
+      backdrop-filter: blur(6px); border: 1px solid rgba(255, 173, 92, 0.35);
+    }
+    button {
+      background: #1f2937; color: #f3f4f6; border: 1px solid #4b5563;
+      padding: 7px 12px; border-radius: 8px; cursor: pointer; font-size: 13px;
+    }
+    button:hover { background: #d97706; color: #fff; border-color: #f59e0b; }
+  </style>
+</head>
+<body>
+  <!-- Tombol Navigasi Cepat (Mode Layar Sentuh / Desktop) -->
+  <div id="hud">
+    <button onclick="pindahPosisi(0, 18, 22)">Orbit Tinggi</button>
+    <button onclick="pindahPosisi(-1.2, 1.8, 3.5)">Turun ke Dayeuhkolot</button>
+    <button onclick="pindahPosisi(4.5, 4.2, -1.0)">Puncak Tengah Tycho</button>
+    <button id="btnFly" onclick="toggleTerbang()">Terbang Maju: OFF</button>
+  </div>
+
+  <a-scene renderer="antialias: true; colorManagement: true; exposure: 1.15">
+    <a-assets>
+      <a-asset-item id="model-bandung-tycho" src="bandung-tycho2.glb"></a-asset-item>
+      <img id="langit-senja" src="sky-senja.jpg">
+    </a-assets>
+
+    <!-- Langit Equirectangular dari World Blender -->
+    <a-sky src="#langit-senja" rotation="0 -90 0"></a-sky>
+
+    <!-- Pencahayaan Senja yang Selaras dengan Sky Texture -->
+    <a-entity light="type: ambient; color: #64748b; intensity: 0.45"></a-entity>
+    <a-entity light="type: directional; color: #ffad5c; intensity: 2.3" position="0.8 0.25 -0.9"></a-entity>
+
+    <!-- Mesh Dual-DEM Bandung - Tycho -->
+    <a-gltf-model id="terrain" src="#model-bandung-tycho" position="0 0 0" scale="1 1 1"></a-gltf-model>
+
+    <!-- Rig Kamera 6DoF -->
+    <a-entity id="rig" movement-controls="fly: true; speed: 0.35" position="0 18 22">
+      <a-entity id="cam" camera position="0 1.6 0" look-controls="pointerLockEnabled: false">
+        <a-cursor color="#ffad5c" scale="0.6 0.6 0.6"></a-cursor>
+      </a-entity>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    const rig = document.getElementById('rig');
+    const cam = document.getElementById('cam');
+    let sedangTerbang = false;
+
+    function pindahPosisi(x, y, z) {
+      rig.setAttribute('position', `${x} ${y} ${z}`);
+    }
+
+    function toggleTerbang() {
+      sedangTerbang = !sedangTerbang;
+      document.getElementById('btnFly').innerText = sedangTerbang ? 'Terbang Maju: ON' : 'Terbang Maju: OFF';
+    }
+
+    // Sentuh layar ponsel (atau klik di VR Box) untuk menyalakan/mematikan terbang maju mengikuti arah tatapan
+    window.addEventListener('touchstart', (e) => {
+      if (e.target.tagName !== 'BUTTON') toggleTerbang();
+    });
+
+    // Loop gerak halus mengikuti arah pandangan kamera
+    function loopGerak() {
+      if (sedangTerbang) {
+        const dir = new THREE.Vector3();
+        cam.object3D.getWorldDirection(dir);
+        const pos = rig.object3D.position;
+        pos.addScaledVector(dir, -0.08); // bergerak maju ke arah tatapan
+      }
+      requestAnimationFrame(loopGerak);
+    }
+    loopGerak();
+  </script>
+</body>
+</html>
